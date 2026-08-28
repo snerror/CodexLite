@@ -36,7 +36,7 @@ uil10n.QUEST_TAG = {
 uil10n.COMPLETED = "COMPLETED";
 uil10n.IN_PROGRESS = "Progress";
 --	setting
-uil10n.TAG_SETTING = "CodexLite";
+uil10n.TAG_SETTING = "CodexLite-Snerror";
 uil10n['tab.general'] = "General";
 uil10n['tab.map'] = "Map";
 uil10n['tab.worldmap'] = "WorldMap";

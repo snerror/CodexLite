@@ -145,7 +145,7 @@ MT.BuildEnv("map");
 							persistent = false,
 							minimap = true,
 							world = true,
-							from = "CodexLite",
+							from = __addon,
 						});
 						return TomTom:SetCrazyArrow(uid, TomTom.profile.arrow.arrival, uid.title or "TomTom waypoint");
 					end

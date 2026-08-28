@@ -34,7 +34,7 @@ local DT = __private.DT;
 -->
 MT.BuildEnv("setting");
 -->		MAIN
-	local SettingUI = CreateFrame('FRAME', "CODEX_LITE_SETTING_UI", UIParent);
+	local SettingUI = CreateFrame('FRAME', "CODEX_LITE_SNERROR_SETTING_UI", UIParent);
 	VT.SettingUI = SettingUI;
 	local tab_entries = { };
 	local set_entries = { };
@@ -473,9 +473,9 @@ MT.BuildEnv("setting");
 			end
 		end
 	-->		extern method
-		_G.CodexLiteSetting = MT.SetSetting;
-		--	/run CodexLiteSetting('quest_lvl_lowest_ofs', -20)
-		--	/run CodexLiteSetting('reset')
+		_G.CodexLiteSnerrorSetting = MT.SetSetting;
+		--	/run CodexLiteSnerrorSetting('quest_lvl_lowest_ofs', -20)
+		--	/run CodexLiteSnerrorSetting('reset')
 	-->		events and hooks
 	-->
 	local def = {
@@ -802,7 +802,7 @@ MT.BuildEnv("setting");
 			end
 		end
 		function MT.InitSettingUI()
-			tinsert(UISpecialFrames, "CODEX_LITE_SETTING_UI");
+			tinsert(UISpecialFrames, "CODEX_LITE_SNERROR_SETTING_UI");
 			SettingUI:SetSize(320, 360);
 			SettingUI:SetFrameStrata("DIALOG");
 			SettingUI:SetPoint("CENTER");
@@ -868,7 +868,7 @@ MT.BuildEnv("setting");
 	-->
 	MT.RegisterOnInit("setting", function(LoggedIn)
 		local GUID = CT.SELFGUID;
-		local SV = _G.CodexLiteSV;
+		local SV = _G.CodexLiteSnerrorSV;
 		if SV == nil or SV.__version == nil or SV.__version < 20210529.0 then
 			SV = {
 				setting = def,
@@ -886,7 +886,7 @@ MT.BuildEnv("setting");
 				},
 				__version = 20210612.0,
 			};
-			_G.CodexLiteSV = SV;
+			_G.CodexLiteSnerrorSV = SV;
 		else
 			if SV.__version < 20210610.0 then
 				SV.__version = 20210610.0;
@@ -948,14 +948,12 @@ MT.BuildEnv("setting");
 
 -->		SLASH
 	local strfind, strlower = strfind, strlower;
-	_G.SLASH_ALAQUEST1 = "/alaquest";
-	_G.SLASH_ALAQUEST2 = "/alaq";
-	_G.SLASH_ALAQUEST3 = "/codexlite";
-	_G.SLASH_ALAQUEST4 = "/cdxl";
+	_G.SLASH_CODEXLITESNERROR1 = "/codexlitesnerror";
+	_G.SLASH_CODEXLITESNERROR2 = "/cdxls";
 	local SEPARATOR = "[ %`%~%!%@%#%$%%%^%&%*%(%)%-%_%=%+%[%{%]%}%\\%|%;%:%\'%\"%,%<%.%>%/%?]*";
 	local SET_PATTERN = "^" .. SEPARATOR .. "set" .. SEPARATOR .. "(.+)" .. SEPARATOR .. "$";
 	local UI_PATTERN = "^" .. SEPARATOR .. "ui" .. SEPARATOR .. "(.+)" .. SEPARATOR .. "$";
-	SlashCmdList["ALAQUEST"] = function(msg)
+	SlashCmdList["CODEXLITESNERROR"] = function(msg)
 		msg = strlower(msg);
 		--	set
 		local _, pattern;

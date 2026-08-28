@@ -551,7 +551,7 @@ MT.BuildEnv("db-extra");
 			-- end
 			-- _G.table.sort(M);
 			-- VT.ObjectMissLocale = M;
-			-- CodexLiteSV.ObjectMissLocale=__ala_meta__.quest.VT.ObjectMissLocale
+			-- CodexLiteSnerrorSV.ObjectMissLocale=__ala_meta__.questsnerror.VT.ObjectMissLocale
 			-->
 			local i18n = CT.i18n;
 			for which, hash in next, Hash do

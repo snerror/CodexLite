@@ -27,7 +27,7 @@ local DT = {  }; __private.DT = DT;		--	data
 
 -->
 	local __ala_meta__ = _G.__ala_meta__;
-	__ala_meta__.quest = __private;
+	__ala_meta__.questsnerror = __private;
 	VT.__super = __ala_meta__;
 	VT.__autostyle = __ala_meta__.autostyle;
 	VT.__menulib = __ala_meta__.__menulib;

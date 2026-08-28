@@ -880,7 +880,7 @@ MT.BuildEnv("util");
 				if LDI then
 					local D = nil;
 					LDI:Register(
-						"CodexLite",
+						__addon,
 						{
 							icon = [[interface\icons\inv_misc_book_09]],
 							OnClick = function(self, button)
@@ -896,9 +896,9 @@ MT.BuildEnv("util");
 									D:SetShown(not VT.SETTING.show_minimappin);
 								end
 							end,
-							text = "CodexLite",
+							text = __addon,
 							OnTooltipShow = function(tt)
-								tt:AddLine("CodexLite");
+								tt:AddLine(__addon);
 								tt:Show();
 							end,
 						},

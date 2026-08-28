@@ -1,10 +1,10 @@
 ## Interface: 11508
-## Title: CodexLite
-## Title-zhCN: CodexLite
-## Title-zhTW: CodexLite
+## Title: CodexLite-Snerror
+## Title-zhCN: CodexLite-Snerror
+## Title-zhTW: CodexLite-Snerror
 ## SavedVariablesPerCharacter: 
-## SavedVariables: CodexLiteSV
-## Notes: CodexLite
+## SavedVariables: CodexLiteSnerrorSV
+## Notes: CodexLite-Snerror (fork of CodexLite by ALA)
 ## Dependencies: 
 ## OptionalDependencies: 
 ## LoadOnDemand: 0
@@ -13,6 +13,6 @@
 ## Author-zhCN: |cff00ff00ALA|r @ |cffff0000网易有爱|r
 ## Author-zhTW: |cff00ff00ALA|r @ |cffff0000网易有爱|r
 ## Version: 114r.260325
-## GitHub: https://github.com/alexqu0822/CodexLite
+## GitHub: https://github.com/snerror/CodexLite
 
 load.xml
