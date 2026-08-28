@@ -1,8 +1,8 @@
 --[[--
 	Quest areas on the world map.
 	For every quest on the current map the objective coordinates are clustered; each
-	cluster gets a numbered badge (position in the quest log) and one padded convex hull
-	per mob or object type.  Everything is always visible; hovering a badge focuses that
+	cluster gets a numbered badge (position in the quest log) and one padded convex hull.
+	Everything is always visible; hovering a badge focuses that
 	quest (its shapes at full strength and in front, the others dimmed) and shows a
 	tooltip beside the cursor.  Clicking a badge opens the quest in the quest log.
 	Geometry lives in map-area-geometry.lua.
@@ -329,11 +329,9 @@ MT.BuildEnv("map-area");
 			end
 		end
 	-->		--	data
-		--	[quest] = { coord, ... } for every quest with an unfinished objective drawn on this map,
-		--	plus [coord] = uuid so a quest's shapes can follow each mob or object type separately
+		--	[quest] = { coord, ... } for every quest with an unfinished objective drawn on this map
 		local function CollectQuestPoints(map)
 			local byQuest = {  };
-			local owner = {  };
 			local tblocked, pblocked = VT.QUEST_TEMPORARILY_BLOCKED, VT.QUEST_PREMANENTLY_BLOCKED;
 			for layer = 1, 2 do
 				local meta = VT.MAP_META[layer][map];
@@ -364,9 +362,7 @@ MT.BuildEnv("map-area");
 											byQuest[quest] = points;
 										end
 										for index = 1, #coords do
-											local coord = coords[index];
-											points[#points + 1] = coord;
-											owner[coord] = uuid;
+											points[#points + 1] = coords[index];
 										end
 									end
 								end
@@ -375,26 +371,7 @@ MT.BuildEnv("map-area");
 					end
 				end
 			end
-			return byQuest, owner;
-		end
-		--	one shape per mob/object type in the cluster, so a quest shows where each target lives
-		local function DrawClusterShapes(quest, color, cluster, owner, sx, sy, level)
-			local groups = {  };
-			for index = 1, #cluster do
-				local point = cluster[index];
-				local group = groups[owner[point]];
-				if group == nil then
-					group = {  };
-					groups[owner[point]] = group;
-				end
-				group[#group + 1] = point;
-			end
-			for _, group in next, groups do
-				local hull = MT.AreaPaddedHull(group, AREA_PAD);
-				if #hull >= 3 then
-					DrawArea(quest, color, hull, sx, sy, level);
-				end
-			end
+			return byQuest;
 		end
 		local function Rebuild()
 			timer_armed = false;
@@ -419,16 +396,18 @@ MT.BuildEnv("map-area");
 			local level = max(VT.MAP_WM_WRAP:GetFrameLevel() - 1, 0);	--	fills stay under every pin
 			wrap:SetFrameLevel(level);
 			local spots = {  };
-			local byQuest, owner = CollectQuestPoints(map);
-			for quest, points in next, byQuest do
+			for quest, points in next, CollectQuestPoints(map) do
 				local ordinal = __MAIN_META[quest].ordinal;
 				local color = QuestColor(ordinal);
 				local clusters = MT.AreaCluster(points, CLUSTER_DIST);
 				for index = 1, #clusters do
 					local cluster = clusters[index];
-					DrawClusterShapes(quest, color, cluster, owner, sx, sy, level);
-					local cx, cy = MT.AreaCentroid(cluster);
-					spots[#spots + 1] = { quest = quest, ordinal = ordinal, color = color, px = cx * sx, py = cy * sy, };
+					local hull = MT.AreaPaddedHull(cluster, AREA_PAD);
+					if #hull >= 3 then
+						DrawArea(quest, color, hull, sx, sy, level);
+						local cx, cy = MT.AreaCentroid(cluster);
+						spots[#spots + 1] = { quest = quest, ordinal = ordinal, color = color, px = cx * sx, py = cy * sy, };
+					end
 				end
 			end
 			PlaceBadges(spots, level);
