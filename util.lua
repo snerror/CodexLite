@@ -1109,7 +1109,9 @@ MT.BuildEnv("util");
 			_ShowQuest:SetSize(85, 21);
 			_ShowQuest:SetPoint("TOPLEFT", QuestLogDescriptionTitle, "TOPLEFT", 0, 0);
 			_ShowQuest:SetScript("OnClick", function()
-				MT.MapTemporarilyShowQuestNodes(select(8, GetQuestLogTitle(GetQuestLogSelection())));
+				local quest = select(8, GetQuestLogTitle(GetQuestLogSelection()));
+				MT.MapTemporarilyShowQuestNodes(quest);
+				MT.MapAreaShowQuest(quest);	--	and open the world map on its zone
 			end);
 			_ShowQuest:SetText(l10n.ui.show_quest);
 			local _HideQuest = CreateFrame('BUTTON', nil, QuestLogDetailScrollChildFrame, "UIPanelButtonTemplate");

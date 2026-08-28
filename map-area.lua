@@ -281,19 +281,25 @@ MT.BuildEnv("map-area");
 				badge.glow:Hide();
 			end
 		end
-		--	quest ~= nil: its shapes at full strength and in front, every other quest's dimmed
+		--	focused quest: its shapes at full strength and in front, every other quest's dimmed;
+		--	kept across rebuilds until the next hover ends
+		local focus_quest = nil;
+		local function ApplyAreaFocus(area)
+			if focus_quest == nil then
+				area:SetAlpha(IDLE_ALPHA);
+				area:SetFrameLevel(area.level);
+			elseif area.quest == focus_quest then
+				area:SetAlpha(FOCUS_ALPHA);
+				area:SetFrameLevel(area.level + 1);
+			else
+				area:SetAlpha(DIM_ALPHA);
+				area:SetFrameLevel(area.level);
+			end
+		end
 		local function SetQuestFocus(quest)
+			focus_quest = quest;
 			for area, _ in next, areas_inuse do
-				if quest == nil then
-					area:SetAlpha(IDLE_ALPHA);
-					area:SetFrameLevel(area.level);
-				elseif area.quest == quest then
-					area:SetAlpha(FOCUS_ALPHA);
-					area:SetFrameLevel(area.level + 1);
-				else
-					area:SetAlpha(DIM_ALPHA);
-					area:SetFrameLevel(area.level);
-				end
+				ApplyAreaFocus(area);
 			end
 		end
 		function Badge_OnEnter(self)
@@ -386,8 +392,7 @@ MT.BuildEnv("map-area");
 			local area = NewArea();
 			area.quest = quest;
 			area.level = level;
-			area:SetFrameLevel(level);
-			area:SetAlpha(IDLE_ALPHA);
+			ApplyAreaFocus(area);
 			area:ClearAllPoints();
 			area:SetPoint("TOPLEFT", mapCanvas, "TOPLEFT", minx * sx, -miny * sy);
 			area:SetSize(max((maxx - minx) * sx, 1), max((maxy - miny) * sy, 1));
@@ -472,6 +477,50 @@ MT.BuildEnv("map-area");
 				spots[index] = { quest = item.quest, ordinal = item.ordinal, color = item.color, px = item.cx * sx, py = item.cy * sy, };
 			end
 			PlaceBadges(spots, level);
+		end
+	-->		--	show a quest's zone
+		--	the map holding most of the quest's spots in the given node layers (1-2 objectives, 3 start/end)
+		local function BestQuestMap(quest, first_layer, last_layer)
+			local qmeta = __MAIN_META[quest];
+			local best, best_count = nil, 0;
+			for layer = first_layer, last_layer do
+				for map, meta in next, VT.MAP_META[layer] do
+					local count = 0;
+					for uuid, data in next, meta do
+						local refs = uuid[4][quest];
+						if refs ~= nil then
+							local active = layer == 3;
+							if not active then
+								for line, _ in next, refs do
+									local meta_line = qmeta ~= nil and qmeta[line] or nil;
+									if line == 'extra' or (meta_line ~= nil and not meta_line[5]) then
+										active = true;
+										break;
+									end
+								end
+							end
+							if active then
+								count = count + #data[1];
+							end
+						end
+					end
+					if count > best_count then
+						best, best_count = map, count;
+					end
+				end
+			end
+			return best;
+		end
+		--	opens the world map on the quest's zone and puts the quest in focus
+		function MT.MapAreaShowQuest(quest)
+			local map = BestQuestMap(quest, 1, 2) or BestQuestMap(quest, 3, 3);
+			if not WorldMapFrame:IsShown() then
+				ShowUIPanel(WorldMapFrame);
+			end
+			if map ~= nil then
+				WorldMapFrame:SetMapID(map);
+			end
+			SetQuestFocus(quest);
 		end
 	-->		--	extern method
 		--	coalesces every node/map change into one rebuild; the minimap follows the same signal
