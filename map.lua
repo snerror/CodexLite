@@ -39,9 +39,11 @@ local DT = __private.DT;
 	local wm_wrap = CreateFrame('FRAME', nil, mapCanvas);
 		wm_wrap:SetSize(1, 1);
 		wm_wrap:SetPoint("CENTER");
+	VT.MAP_WM_WRAP = wm_wrap;
 	local mm_wrap = CreateFrame('FRAME', nil, Minimap);
 		mm_wrap:SetSize(1, 1);
 		mm_wrap:SetPoint("CENTER");
+	VT.MAP_MM_WRAP = mm_wrap;
 	local CommonPinFrameLevel, LargePinFrameLevel = 1, 1;
 	local function ReCalcFrameLevel(pinFrameLevelsManager)
 		local base = pinFrameLevelsManager:GetValidFrameLevel("PIN_FRAME_LEVEL_AREA_POI", 9999);
@@ -113,7 +115,7 @@ MT.BuildEnv("map");
 		local MapPermanentlyShowQuestNodes, MapPermanentlyHideQuestNodes, MapPermanentlyToggleQuestNodes;
 		local MapHideNodes, MapDrawNodes;
 		--	setting
-		local SetShowPinInContinent, SetNodeMenuModifier;
+		local SetShowPinInContinent, SetNodeMenuModifier, SetWorldmapQuestArea, SetMinimapQuestArea;
 		local SetWorldmapAlpha;
 		local SetWorldmapCommonPinSize, SetWorldmapLargePinSize, SetWorldmapVariedPinSize;
 		local SetMinimapAlpha;
@@ -406,7 +408,7 @@ MT.BuildEnv("map");
 			end
 		end
 		function WorldMap_ShowNodesQuest(map, quest)
-			local meta = META_COMMON[map];
+			local meta = not VT.SETTING.worldmap_quest_area and META_COMMON[map] or nil;
 			if meta ~= nil then
 				for uuid, data in next, meta do
 					if uuid[4][quest] ~= nil then
@@ -428,7 +430,7 @@ MT.BuildEnv("map");
 					end
 				end
 			end
-			local large = META_LARGE[map];
+			local large = not VT.SETTING.worldmap_quest_area and META_LARGE[map] or nil;
 			if large ~= nil then
 				for uuid, data in next, large do
 					if uuid[4][quest] ~= nil then
@@ -473,6 +475,7 @@ MT.BuildEnv("map");
 					end
 				end
 			end
+			MT.MapAreaMarkDirty();
 		end
 		function WorldMap_HideNodesQuest(map, quest)
 			local meta = META_COMMON[map];
@@ -523,12 +526,14 @@ MT.BuildEnv("map");
 					end
 				end
 			end
+			MT.MapAreaMarkDirty();
 		end
 		function WorldMap_DrawNodesMap(map)
+			MT.MapAreaMarkDirty();
 			if not VT.SETTING.show_in_continent and CT.ContinentMapID[map] ~= nil then
 				return;
 			end
-			local meta = META_COMMON[map];
+			local meta = not VT.SETTING.worldmap_quest_area and META_COMMON[map] or nil;
 			if meta ~= nil then
 				for uuid, data in next, meta do
 					if UUIDCheckState(uuid, -9998) then
@@ -550,7 +555,7 @@ MT.BuildEnv("map");
 					end
 				end
 			end
-			local large = META_LARGE[map];
+			local large = not VT.SETTING.worldmap_quest_area and META_LARGE[map] or nil;
 			if large ~= nil then
 				for uuid, data in next, large do
 					if UUIDCheckState(uuid, -9999) then
@@ -639,6 +644,7 @@ MT.BuildEnv("map");
 					end
 				end
 			end
+			MT.MapAreaMarkDirty();
 		end
 	-->
 	-->		--	Minimap Pin
@@ -889,7 +895,7 @@ MT.BuildEnv("map");
 		function Minimap_ShowNodesMapQuest(map, quest)
 			local Tick = MT.GetUnifiedTime();
 			local num_changed = 0;
-			local meta = META_COMMON[map];
+			local meta = not VT.SETTING.minimap_quest_area and META_COMMON[map] or nil;
 			if meta ~= nil then
 				for uuid, data in next, meta do
 					if uuid[4][quest] ~= nil then
@@ -930,7 +936,7 @@ MT.BuildEnv("map");
 					end
 				end
 			end
-			local large = META_LARGE[map];
+			local large = not VT.SETTING.minimap_quest_area and META_LARGE[map] or nil;
 			if large ~= nil then
 				for uuid, data in next, large do
 					if uuid[4][quest] ~= nil then
@@ -1048,7 +1054,7 @@ MT.BuildEnv("map");
 			local Tick = MT.GetUnifiedTime();
 			local mm_check_range = VT.SETTING.minimap_node_inset and mm_hsize * 0.9 or mm_hsize;
 			local num_changed = 0;
-			local meta = META_COMMON[map];
+			local meta = not VT.SETTING.minimap_quest_area and META_COMMON[map] or nil;
 			if meta ~= nil then
 				for uuid, data in next, meta do
 					if UUIDCheckState(uuid, -9998) then
@@ -1089,7 +1095,7 @@ MT.BuildEnv("map");
 					end
 				end
 			end
-			local large = META_LARGE[map];
+			local large = not VT.SETTING.minimap_quest_area and META_LARGE[map] or nil;
 			if large ~= nil then
 				for uuid, data in next, large do
 					if UUIDCheckState(uuid, -9999) then
@@ -1230,6 +1236,7 @@ MT.BuildEnv("map");
 							mm_hheight = Minimap:GetHeight() * 0.5;
 							mm_hwidth = Minimap:GetWidth() * 0.5;
 							Minimap_DrawNodesMap(mm_map);
+							MT.MinimapAreaUpdate(mm_player_x, mm_player_y, mm_hsize, mm_hwidth, mm_hheight, mm_is_rotate, mm_rotate_sin, mm_rotate_cos);
 							mm_force_update = false;
 						end
 						__mm_prev_update = now;
@@ -1271,6 +1278,7 @@ MT.BuildEnv("map");
 	-->		--	interface
 		--	common_objective pin
 		function MapAddCommonNodes(uuid, coords_table)
+			MT.MapAreaMarkDirty();
 			if coords_table ~= nil then
 				for index = 1, #coords_table do
 					local coord = coords_table[index];
@@ -1294,6 +1302,7 @@ MT.BuildEnv("map");
 			end
 		end
 		function MapDelCommonNodes(uuid)
+			MT.MapAreaMarkDirty();
 			WorldMap_HideCommonNodesMapUUID(wm_map, uuid);
 			Minimap_HideCommonNodesMapUUID(mm_map, uuid);
 			for map, meta in next, META_COMMON do
@@ -1301,6 +1310,7 @@ MT.BuildEnv("map");
 			end
 		end
 		function MapUpdCommonNodes(uuid)
+			MT.MapAreaMarkDirty();
 			if not UUIDCheckState(uuid, -9998) then
 				WorldMap_HideCommonNodesMapUUID(wm_map, uuid);
 				Minimap_HideCommonNodesMapUUID(mm_map, uuid);
@@ -1308,6 +1318,7 @@ MT.BuildEnv("map");
 		end
 		--	large_objective pin
 		function MapAddLargeNodes(uuid, coords_table)
+			MT.MapAreaMarkDirty();
 			if coords_table ~= nil then
 				for index = 1, #coords_table do
 					local coord = coords_table[index];
@@ -1331,6 +1342,7 @@ MT.BuildEnv("map");
 			end
 		end
 		function MapDelLargeNodes(uuid)
+			MT.MapAreaMarkDirty();
 			WorldMap_HideLargeNodesMapUUID(wm_map, uuid);
 			Minimap_HideLargeNodesMapUUID(mm_map, uuid);
 			for map, meta in next, META_LARGE do
@@ -1338,6 +1350,7 @@ MT.BuildEnv("map");
 			end
 		end
 		function MapUpdLargeNodes(uuid)
+			MT.MapAreaMarkDirty();
 			if not UUIDCheckState(uuid, -9999) then
 				WorldMap_HideLargeNodesMapUUID(wm_map, uuid);
 				Minimap_HideLargeNodesMapUUID(mm_map, uuid);
@@ -1553,11 +1566,24 @@ MT.BuildEnv("map");
 		function SetMinimapPlayerArrowOnTop()
 			mm_arrow_wrap:SetShown(VT.SETTING.minimap_player_arrow_on_top);
 		end
+		function SetWorldmapQuestArea()
+			WorldMap_HideNodesMap(wm_map);
+			WorldMap_DrawNodesMap(wm_map);
+		end
+		function SetMinimapQuestArea()
+			Minimap_HideNodes();
+			mm_force_update = true;
+		end
 	-->
 	-->		--	extern method
 		--
 		MT.SetShowPinInContinent = SetShowPinInContinent;
 		MT.SetNodeMenuModifier = SetNodeMenuModifier;
+		MT.SetWorldmapQuestArea = SetWorldmapQuestArea;
+		MT.SetMinimapQuestArea = SetMinimapQuestArea;
+		function MT.MinimapForceUpdate()
+			mm_force_update = true;
+		end
 		MT.SetWorldmapAlpha = SetWorldmapAlpha;
 		MT.SetWorldmapCommonPinSize = SetWorldmapCommonPinSize;
 		MT.SetWorldmapLargePinSize = SetWorldmapLargePinSize;
@@ -1598,6 +1624,7 @@ MT.BuildEnv("map");
 			wipe(MM_LARGE_PINS);
 			wipe(MM_VARIED_PINS);
 			ResetMMPin();
+			MT.MapAreaMarkDirty();
 		end
 		function MT.MapToggleWorldMapPin(shown)
 			wm_wrap:SetShown(shown ~= false);
@@ -1617,6 +1644,7 @@ MT.BuildEnv("map");
 			end
 			function mapCallback:OnShow()
 				-- Override in your mixin, called when the map canvas is shown
+				MT.MapAreaOnShow();
 			end
 			function mapCallback:OnHide()
 				-- Override in your mixin, called when the map canvas is closed
@@ -1652,6 +1680,7 @@ MT.BuildEnv("map");
 						wm_varied_size = wm_varied_size * worldmap_pin_scale_max / scale;
 					end
 					IterateWorldMapPinSetSize();
+					MT.MapAreaSetCanvasScale(scale);
 				end
 			end
 			function mapCallback:OnCanvasSizeChanged()
@@ -1718,6 +1747,7 @@ MT.BuildEnv("map");
 		mm_normal_size = VT.SETTING.minimap_normal_size;
 		mm_large_size = VT.SETTING.minimap_large_size;
 		mm_varied_size = VT.SETTING.minimap_varied_size;
+		MT.MapAreaSetCanvasScale(map_canvas_scale);
 		SetNodeMenuModifier();
 		SetMinimapPlayerArrowOnTop();
 	end);

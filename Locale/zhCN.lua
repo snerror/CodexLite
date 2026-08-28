@@ -59,6 +59,7 @@ uil10n.node_menu_modifier = "任务标记弹出菜单按键";
 --	map
 uil10n.min_rate = "最低物品掉率";
 --	worldmap
+uil10n.worldmap_quest_area = "Show quest areas instead of objective pins";
 uil10n.worldmap_alpha = "大地图图标透明度";
 uil10n.worldmap_normal_size = "大地图普通标记点大小";
 uil10n.worldmap_large_size = "大地图boss标记点大小";
@@ -66,6 +67,7 @@ uil10n.worldmap_varied_size = "大地图交接npc标记点大小";
 uil10n.worldmap_pin_scale_max = "地图缩放时标记点的最大缩放";
 uil10n.show_in_continent = "在大陆地图上显示标记";
 --	minimap
+uil10n.minimap_quest_area = "Show quest areas instead of objective pins on the minimap";
 uil10n.minimap_alpha = "小地图图标透明度";
 uil10n.minimap_normal_size = "小地图普通标记点大小";
 uil10n.minimap_large_size = "小地图boss标记点大小";
