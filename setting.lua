@@ -215,6 +215,18 @@ MT.BuildEnv("setting");
 				},
 			--	tab.map
 			--	tab.worldmap
+				worldmap_quest_area = {
+					'boolean',
+					function(val)
+						VT.SETTING['worldmap_quest_area'] = val;
+						MT.SetWorldmapQuestArea();
+						RefreshSettingWidget('worldmap_quest_area');
+						return true;
+					end,
+					nil,
+					boolean_func,
+					'tab.worldmap',
+				},
 				worldmap_alpha = {
 					'number',
 					function(val)
@@ -494,6 +506,7 @@ MT.BuildEnv("setting");
 		--	map
 			min_rate = 1.0,
 		--	worldmap
+			worldmap_quest_area = true,
 			worldmap_alpha = 1.0,
 			worldmap_normal_size = 15,
 			worldmap_large_size = 24,
@@ -532,6 +545,7 @@ MT.BuildEnv("setting");
 		--	map
 			-- "min_rate",
 		--	worldmap
+			"worldmap_quest_area",
 			"worldmap_alpha",
 			"worldmap_normal_size",
 			"worldmap_large_size",

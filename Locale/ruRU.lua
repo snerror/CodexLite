@@ -59,6 +59,7 @@ uil10n.node_menu_modifier = "Modifier of poping menu of pin";
 --	map
 uil10n.min_rate = "Минимальный шанс выпадения";
 --	worldmap
+uil10n.worldmap_quest_area = "Show quest areas instead of objective pins";
 uil10n.worldmap_alpha = "Alpha of icons on world map";
 uil10n.worldmap_normal_size = "Размер большинства контактов";
 uil10n.worldmap_large_size = "Размер отображения босса";

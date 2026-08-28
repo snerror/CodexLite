@@ -59,6 +59,7 @@ uil10n.node_menu_modifier = "任務标记彈出菜單按鍵";
 --	map
 uil10n.min_rate = "最低物品掉率";
 --	worldmap
+uil10n.worldmap_quest_area = "Show quest areas instead of objective pins";
 uil10n.worldmap_alpha = "大地圖圖標透明度";
 uil10n.worldmap_normal_size = "大地圖普通標記點大小";
 uil10n.worldmap_large_size = "大地圖boss標記點大小";

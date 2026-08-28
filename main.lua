@@ -987,10 +987,12 @@ MT.BuildEnv("main");
 				meta.flag = -1;
 			end
 			if num > 0 then
+				local ordinal = 0;
 				for index = 1, 40 do
 					local title, level, group, header, collapsed, completed, frequency, quest_id = GetQuestLogTitle(index);
 						-->	completed:	1 = completed, nil = not completed, -1 = failed		>>	0 = not completed
 					if not header and quest_id then
+						ordinal = ordinal + 1;
 						local info = DataAgent.quest[quest_id];
 						if info ~= nil then
 							local num_lines = GetNumQuestLeaderBoards(index);
@@ -1006,6 +1008,10 @@ MT.BuildEnv("main");
 								DelQuestStart(quest_id, info);
 								quest_changed = true;
 								MT.PushAddQuest(quest_id, completed, title, num_lines);
+							end
+							if meta.ordinal ~= ordinal then					--	position in the quest log, shown on map areas
+								meta.ordinal = ordinal;
+								need_re_draw = true;
 							end
 							--
 							-- local details = GetQuestObjectives(quest_id);
