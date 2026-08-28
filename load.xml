@@ -18,6 +18,7 @@
     <script file = "map.lua" />
     <script file = "map-area-geometry.lua" />
     <script file = "map-area.lua" />
+    <script file = "minimap-area.lua" />
     <script file = "comm.lua" />
     <script file = "util.lua" />
     <script file = "setting.lua" />

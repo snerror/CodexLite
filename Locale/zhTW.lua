@@ -67,6 +67,7 @@ uil10n.worldmap_varied_size = "大地圖交接npc標記點大小";
 uil10n.worldmap_pin_scale_max = "地圖縮放時標記點的最大縮放";
 uil10n.show_in_continent = "在大陸地圖上顯示標記";
 --	minimap
+uil10n.minimap_quest_area = "Show quest areas instead of objective pins on the minimap";
 uil10n.minimap_alpha = "小地圖圖標透明度";
 uil10n.minimap_normal_size = "小地圖普通標記點大小";
 uil10n.minimap_large_size = "小地圖boss標記點大小";

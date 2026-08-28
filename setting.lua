@@ -317,6 +317,18 @@ MT.BuildEnv("setting");
 					'tab.worldmap',
 				},
 			--	tab.minimap
+				minimap_quest_area = {
+					'boolean',
+					function(val)
+						VT.SETTING['minimap_quest_area'] = val;
+						MT.SetMinimapQuestArea();
+						RefreshSettingWidget('minimap_quest_area');
+						return true;
+					end,
+					nil,
+					boolean_func,
+					'tab.minimap',
+				},
 				minimap_alpha = {
 					'number',
 					function(val)
@@ -514,6 +526,7 @@ MT.BuildEnv("setting");
 			worldmap_pin_scale_max = 1.25,
 			show_in_continent = false,
 		--	minimap
+			minimap_quest_area = true,
 			minimap_alpha = 1.0,
 			minimap_normal_size = 15,
 			minimap_large_size = 24,
@@ -553,6 +566,7 @@ MT.BuildEnv("setting");
 			"worldmap_pin_scale_max",
 			"show_in_continent",
 		--	minimap
+			"minimap_quest_area",
 			"minimap_alpha",
 			"minimap_normal_size",
 			"minimap_large_size",

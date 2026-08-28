@@ -67,6 +67,7 @@ uil10n.worldmap_varied_size = "Size of WorldMap NPC pins";
 uil10n.worldmap_pin_scale_max = "Maxium scale size";
 uil10n.show_in_continent = "Show pins in continents";
 --	minimap
+uil10n.minimap_quest_area = "Show quest areas instead of objective pins on the minimap";
 uil10n.minimap_alpha = "Alpha of icons on minimap";
 uil10n.minimap_normal_size = "Size of Minimap normal pins";
 uil10n.minimap_large_size = "Size of Minimap BOSS pins";
