@@ -1,8 +1,9 @@
 --[[--
 	Quest areas on the world map.
 	For every quest on the current map the objective coordinates are clustered and each
-	cluster is drawn as a filled polygon with a numbered badge (position in the quest log).
-	Hovering shows the objectives, clicking the badge opens the quest in the quest log.
+	cluster is drawn as a filled, outlined polygon with a numbered badge (position in the
+	quest log).  Hovering highlights every area of that quest and shows the objectives,
+	clicking the badge opens the quest in the quest log.
 	Geometry lives in map-area-geometry.lua.
 --]]--
 local __addon, __private = ...;
@@ -13,7 +14,7 @@ local DT = __private.DT;
 
 -->		upvalue
 	local next = next;
-	local max, floor = math.max, math.floor;
+	local max, floor, sqrt = math.max, math.floor, math.sqrt;
 	local CreateFrame = CreateFrame;
 	local WorldMapFrame = WorldMapFrame;
 	local GameTooltip = GameTooltip;
@@ -31,10 +32,23 @@ MT.BuildEnv("map-area");
 -->		constant
 	local CLUSTER_DIST = 8.0;			--	map-% units: points chained closer than this share one area
 	local AREA_PAD = 1.5;				--	map-% units: how far an area extends beyond its points
-	local FILL_R, FILL_G, FILL_B, FILL_A = 0.55, 0.50, 1.00, 0.60;
-	local IDLE_ALPHA, HOVER_ALPHA = 0.6, 1.0;	--	multiplies the fill; hover brightens
+	local FILL_ALPHA, OUTLINE_ALPHA = 0.60, 0.95;
+	local OUTLINE_WIDTH = 2.0;			--	canvas pixels at normal zoom
+	local IDLE_ALPHA, HOVER_ALPHA = 0.6, 1.0;	--	multiplies fill and outline; hover brightens
+	local PALETTE = {					--	one colour per quest, keyed by its position in the quest log
+		{ 0.55, 0.50, 1.00, },	--	violet
+		{ 1.00, 0.55, 0.20, },	--	orange
+		{ 0.20, 0.85, 0.95, },	--	cyan
+		{ 1.00, 0.35, 0.60, },	--	pink
+		{ 0.45, 0.95, 0.35, },	--	green
+		{ 1.00, 0.90, 0.20, },	--	yellow
+		{ 0.30, 0.55, 1.00, },	--	blue
+		{ 1.00, 0.35, 0.30, },	--	red
+	};
 	local BADGE_BASE_SIZE = 22;
+	local BADGE_GLOW_SCALE = 2.2;
 	local BADGE_TEXTURE = [[Interface\AddOns\]] .. __addon .. [[\libs\ala\Media\Texture\Circle]];
+	local BADGE_GLOW_TEXTURE = [[Interface\AddOns\]] .. __addon .. [[\libs\ala\Media\Texture\HLCircle]];
 	local COMMON_TAG, LARGE_TAG = -9998, -9999;	--	uuid ref textures, see main.lua uuid comment
 	local BADGE_LEVEL_OFS = 12;				--	above the varied pins (wm_wrap level + 0..10)
 -->
@@ -48,7 +62,33 @@ MT.BuildEnv("map-area");
 	local stale = false;
 	-->		function predef
 		local Area_OnEnter, Area_OnLeave, Area_OnMouseWheel, Badge_OnEnter, Badge_OnLeave, Badge_OnClick;
-	-->		--	tooltip / click
+	-->		--	hover / tooltip / click
+		local function QuestColor(ordinal)
+			return PALETTE[((ordinal or 1) - 1) % #PALETTE + 1];
+		end
+		local function SetAreaHover(area, hover)
+			local badge = area.badge;
+			if hover then
+				area.fill:SetAlpha(HOVER_ALPHA);
+				badge.bg:SetVertexColor(1.0, 0.82, 0.0, 1.0);
+				badge.text:SetTextColor(0.1, 0.1, 0.1);
+				badge.glow:Show();
+			else
+				local color = area.color;
+				area.fill:SetAlpha(IDLE_ALPHA);
+				badge.bg:SetVertexColor(0.1, 0.1, 0.1, 0.9);
+				badge.text:SetTextColor(color[1], color[2], color[3]);
+				badge.glow:Hide();
+			end
+		end
+		--	every area of the quest lights up, so a quest split in two places reads as one
+		local function SetQuestHover(quest, hover)
+			for area, _ in next, areas_inuse do
+				if area.quest == quest then
+					SetAreaHover(area, hover);
+				end
+			end
+		end
 		local function SetQuestTooltip(owner, quest, anchor)
 			local qmeta = __MAIN_META[quest];
 			if qmeta == nil then
@@ -69,11 +109,11 @@ MT.BuildEnv("map-area");
 			GameTooltip:Show();
 		end
 		function Area_OnEnter(self)
-			self.fill:SetAlpha(HOVER_ALPHA);
+			SetQuestHover(self.quest, true);
 			SetQuestTooltip(self, self.quest, "ANCHOR_CURSOR");
 		end
 		function Area_OnLeave(self)
-			self.fill:SetAlpha(IDLE_ALPHA);
+			SetQuestHover(self.quest, false);
 			MT.OnLeave(self);
 		end
 		function Area_OnMouseWheel(self, delta)	--	zoom keeps working over an area
@@ -84,11 +124,11 @@ MT.BuildEnv("map-area");
 		end
 		function Badge_OnEnter(self)
 			local area = self:GetParent();
-			area.fill:SetAlpha(HOVER_ALPHA);
+			SetQuestHover(area.quest, true);
 			SetQuestTooltip(self, area.quest, "ANCHOR_RIGHT");
 		end
 		function Badge_OnLeave(self)
-			self:GetParent().fill:SetAlpha(IDLE_ALPHA);
+			SetQuestHover(self:GetParent().quest, false);
 			MT.OnLeave(self);
 		end
 		function Badge_OnClick(self)
@@ -115,15 +155,21 @@ MT.BuildEnv("map-area");
 				fill:SetAllPoints();
 				area.fill = fill;
 				area.tris = {  };
-				area.num_tris = 0;
+				area.edges = {  };
+				area.num_quads = 0;
 				local badge = CreateFrame('BUTTON', nil, area);
 				badge:SetScript("OnEnter", Badge_OnEnter);
 				badge:SetScript("OnLeave", Badge_OnLeave);
 				badge:SetScript("OnClick", Badge_OnClick);
+				local glow = badge:CreateTexture(nil, "BACKGROUND", nil, -1);
+				glow:SetPoint("CENTER");
+				glow:SetTexture(BADGE_GLOW_TEXTURE);
+				glow:SetVertexColor(1.0, 0.82, 0.0, 0.8);
+				badge.glow = glow;
 				local bg = badge:CreateTexture(nil, "BACKGROUND");
 				bg:SetAllPoints();
 				bg:SetTexture(BADGE_TEXTURE);
-				bg:SetVertexColor(0.10, 0.10, 0.10, 0.90);
+				badge.bg = bg;
 				local text = badge:CreateFontString(nil, "OVERLAY", "GameFontNormal");
 				text:SetPoint("CENTER");
 				badge.text = text;
@@ -138,10 +184,11 @@ MT.BuildEnv("map-area");
 			areas_inuse[area] = nil;
 			areas_unused[area] = 1;
 			area.quest = nil;
-			for index = 1, area.num_tris do
+			for index = 1, area.num_quads do
 				area.tris[index]:Hide();
+				area.edges[index]:Hide();
 			end
-			area.num_tris = 0;
+			area.num_quads = 0;
 			area:Hide();
 		end
 		local function ReleaseAll()
@@ -149,25 +196,46 @@ MT.BuildEnv("map-area");
 				ReleaseArea(area);
 			end
 		end
-		--	local coords in canvas pixels, y growing downward
-		local function SetTriangle(area, index, ax, ay, bx, by, cx, cy)
-			local tex = area.tris[index];
+		--	moves the corners of a 1x1 texture anchored at the fill's top-left onto four points
+		--	given in local coords with y growing downward: upper-left, lower-left, upper-right, lower-right
+		local function SetQuad(tex, x1, y1, x2, y2, x3, y3, x4, y4)
+			tex:SetVertexOffset(1, x1, -y1);			--	natural (0, 0)
+			tex:SetVertexOffset(2, x2, 1 - y2);		--	natural (0, -1)
+			tex:SetVertexOffset(3, x3 - 1, -y3);		--	natural (1, 0)
+			tex:SetVertexOffset(4, x4 - 1, 1 - y4);	--	natural (1, -1)
+			tex:Show();
+		end
+		local function GetQuad(area, list, sublevel)
+			local index = area.num_quads;
+			local tex = list[index];
 			if tex == nil then
-				tex = area.fill:CreateTexture(nil, "ARTWORK");
-				tex:SetColorTexture(FILL_R, FILL_G, FILL_B, FILL_A);
+				tex = area.fill:CreateTexture(nil, "ARTWORK", nil, sublevel);
 				tex:SetPoint("TOPLEFT", area.fill, "TOPLEFT", 0, 0);
 				tex:SetSize(1, 1);
-				area.tris[index] = tex;
+				list[index] = tex;
 			end
-			--	a 1x1 quad whose corners are moved onto the triangle; corners 3 and 4 coincide so one half collapses
-			tex:SetVertexOffset(1, ax, -ay);			--	upper-left,  natural (0, 0)
-			tex:SetVertexOffset(2, bx, 1 - by);		--	lower-left,  natural (0, -1)
-			tex:SetVertexOffset(3, cx - 1, -cy);		--	upper-right, natural (1, 0)
-			tex:SetVertexOffset(4, cx - 1, 1 - cy);	--	lower-right, natural (1, -1)
-			tex:Show();
+			return tex;
+		end
+		--	one fan triangle (apex o) and one outline strip for the hull edge a -> b
+		local function AddEdge(area, color, ox, oy, ax, ay, bx, by)
+			area.num_quads = area.num_quads + 1;
+			local tri = GetQuad(area, area.tris, 0);
+			tri:SetColorTexture(color[1], color[2], color[3], FILL_ALPHA);
+			SetQuad(tri, ox, oy, ax, ay, bx, by, bx, by);	--	corners 3 and 4 coincide: half the quad collapses
+			local edge = GetQuad(area, area.edges, 1);	--	always created so tris and edges stay index-aligned
+			local dx, dy = bx - ax, by - ay;
+			local len = sqrt(dx * dx + dy * dy);
+			if len > 0 then
+				local nx, ny = -dy / len * OUTLINE_WIDTH * 0.5, dx / len * OUTLINE_WIDTH * 0.5;
+				edge:SetColorTexture(color[1], color[2], color[3], OUTLINE_ALPHA);
+				SetQuad(edge, ax + nx, ay + ny, ax - nx, ay - ny, bx + nx, by + ny, bx - nx, by - ny);
+			else
+				edge:Hide();
+			end
 		end
 		local function SetBadgeSize(badge)
 			badge:SetSize(badge_size, badge_size);
+			badge.glow:SetSize(badge_size * BADGE_GLOW_SCALE, badge_size * BADGE_GLOW_SCALE);
 			badge.text:SetFont(BADGE_FONT, floor(badge_size * 0.55 + 0.5), "OUTLINE");
 		end
 		--	hull vertices and centroid in map-% units; sx, sy convert to canvas pixels
@@ -180,8 +248,10 @@ MT.BuildEnv("map-area");
 				if v[1] > maxx then maxx = v[1]; end
 				if v[2] > maxy then maxy = v[2]; end
 			end
+			local color = QuestColor(ordinal);
 			local area = NewArea();
 			area.quest = quest;
+			area.color = color;
 			area:SetFrameLevel(level);
 			area.fill:SetFrameLevel(level);
 			area.badge:SetFrameLevel(level + BADGE_LEVEL_OFS);
@@ -192,15 +262,14 @@ MT.BuildEnv("map-area");
 			local num = #hull;
 			for index = 1, num do
 				local a, b = hull[index], hull[index % num + 1];
-				SetTriangle(area, index, ox, oy, (a[1] - minx) * sx, (a[2] - miny) * sy, (b[1] - minx) * sx, (b[2] - miny) * sy);
+				AddEdge(area, color, ox, oy, (a[1] - minx) * sx, (a[2] - miny) * sy, (b[1] - minx) * sx, (b[2] - miny) * sy);
 			end
-			area.num_tris = num;
-			area.fill:SetAlpha(IDLE_ALPHA);
 			local badge = area.badge;
 			badge:ClearAllPoints();
 			badge:SetPoint("CENTER", area, "TOPLEFT", ox, -oy);
 			SetBadgeSize(badge);
 			badge.text:SetText(ordinal ~= nil and ordinal or "?");
+			SetAreaHover(area, false);
 			area:Show();
 		end
 	-->		--	data
