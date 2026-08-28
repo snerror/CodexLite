@@ -23,11 +23,13 @@ local DT = __private.DT;
 	local UIParent = UIParent;
 	local GetCursorPosition = GetCursorPosition;
 	local GetQuestLogIndexByID = GetQuestLogIndexByID;
+	local GetQuestDifficultyColor = GetQuestDifficultyColor;
 	local ShowUIPanel = ShowUIPanel;
 	local _G = _G;
 
 -->
 	local mapCanvas = WorldMapFrame:GetCanvas();
+	local DataAgent = DT.DB;
 	local __MAIN_META = VT.MAIN_META;
 	local BADGE_FONT = GameFontNormal:GetFont();
 
@@ -117,8 +119,25 @@ MT.BuildEnv("map-area");
 			if qmeta == nil then
 				return;
 			end
+			--	title in the quest log's difficulty colour, with the level in front
+			local title = qmeta.title or ("Quest: " .. quest);
+			local r, g, b = 1.0, 0.82, 0.0;
+			local info = DataAgent.quest[quest];
+			if info ~= nil then
+				local lvl = info.lvl;
+				if lvl == nil or lvl <= 0 then
+					lvl = info.min;
+				end
+				if lvl ~= nil and lvl > 0 then
+					local color = GetQuestDifficultyColor(lvl);
+					if color ~= nil then
+						r, g, b = color.r, color.g, color.b;
+					end
+					title = "[" .. lvl .. "] " .. title;
+				end
+			end
 			GameTooltip:SetOwner(owner, "ANCHOR_NONE");
-			GameTooltip:AddLine(qmeta.title or ("Quest: " .. quest), 1.0, 0.82, 0.0);
+			GameTooltip:AddLine(title, r, g, b);
 			for line = 1, qmeta.num_lines or 0 do
 				local meta_line = qmeta[line];
 				if meta_line ~= nil and meta_line[4] ~= nil then
