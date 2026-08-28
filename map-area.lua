@@ -1,10 +1,9 @@
 --[[--
-	Quest areas on the world map.
-	For every quest on the current map the objective coordinates are clustered and each
-	cluster becomes a padded convex hull.  Hulls that overlap are merged into one area, so
-	areas never overlap; an area carries one numbered badge per quest (position in the
-	quest log).  Hovering highlights and shows the objectives in a tooltip that follows the
-	cursor, clicking a badge opens that quest in the quest log.
+	Quest areas on the world map, retail style.
+	For every quest on the current map the objective coordinates are clustered; each
+	cluster gets a numbered badge (position in the quest log) that is always visible,
+	and a padded convex hull that is shown only while its badge is hovered, together
+	with a tooltip beside the cursor.  Clicking a badge opens the quest in the quest log.
 	Geometry lives in map-area-geometry.lua.
 --]]--
 local __addon, __private = ...;
@@ -16,7 +15,7 @@ local DT = __private.DT;
 -->		upvalue
 	local next = next;
 	local max, floor, sqrt, huge = math.max, math.floor, math.sqrt, math.huge;
-	local tremove, tsort = table.remove, table.sort;
+	local tsort = table.sort;
 	local CreateFrame = CreateFrame;
 	local WorldMapFrame = WorldMapFrame;
 	local GameTooltip = GameTooltip;
@@ -36,9 +35,8 @@ MT.BuildEnv("map-area");
 -->		constant
 	local CLUSTER_DIST = 8.0;			--	map-% units: points chained closer than this share one area
 	local AREA_PAD = 1.5;				--	map-% units: how far an area extends beyond its points
-	local FILL_ALPHA, OUTLINE_ALPHA = 0.60, 0.95;
+	local FILL_ALPHA, OUTLINE_ALPHA = 0.50, 0.95;
 	local OUTLINE_WIDTH = 2.0;			--	canvas pixels at normal zoom
-	local IDLE_ALPHA, HOVER_ALPHA = 0.6, 1.0;	--	multiplies fill and outline; hover brightens
 	local PALETTE = {					--	one colour per quest, keyed by its position in the quest log
 		{ 0.55, 0.50, 1.00, },	--	violet
 		{ 1.00, 0.55, 0.20, },	--	orange
@@ -50,7 +48,7 @@ MT.BuildEnv("map-area");
 		{ 1.00, 0.35, 0.30, },	--	red
 	};
 	local BADGE_BASE_SIZE = 22;
-	local BADGE_GAP = 2;				--	between badges of one area when their spots coincide
+	local BADGE_GAP = 2;				--	badges closer than size + gap are pushed apart
 	local BADGE_GLOW_SCALE = 2.2;
 	local BADGE_TEXTURE = [[Interface\AddOns\]] .. __addon .. [[\libs\ala\Media\Texture\Circle]];
 	local BADGE_GLOW_TEXTURE = [[Interface\AddOns\]] .. __addon .. [[\libs\ala\Media\Texture\HLCircle]];
@@ -63,17 +61,16 @@ MT.BuildEnv("map-area");
 	wrap:SetPoint("CENTER");
 	local areas_inuse = {  };
 	local areas_unused = {  };
+	local badges_inuse = {  };
+	local badges_unused = {  };
 	local badge_size = BADGE_BASE_SIZE;
 	local timer_armed = false;
 	local stale = false;
 	-->		function predef
-		local Area_OnEnter, Area_OnLeave, Area_OnMouseWheel, Badge_OnEnter, Badge_OnLeave, Badge_OnClick;
+		local Badge_OnEnter, Badge_OnLeave, Badge_OnClick;
 	-->		--	hover / tooltip / click
 		local function QuestColor(ordinal)
 			return PALETTE[((ordinal or 1) - 1) % #PALETTE + 1];
-		end
-		local function SetFillHover(area, hover)
-			area.fill:SetAlpha(hover and HOVER_ALPHA or IDLE_ALPHA);
 		end
 		local function SetBadgeHover(badge, hover)
 			if hover then
@@ -87,11 +84,11 @@ MT.BuildEnv("map-area");
 				badge.glow:Hide();
 			end
 		end
-		--	every area holding the quest lights up, so a quest split in two places reads as one
-		local function SetQuestFillHover(quest, hover)
+		--	every area of the quest, so a quest split in two places shows both
+		local function SetQuestAreasShown(quest, shown)
 			for area, _ in next, areas_inuse do
-				if area.quests[quest] then
-					SetFillHover(area, hover);
+				if area.quest == quest then
+					area:SetShown(shown);
 				end
 			end
 		end
@@ -106,11 +103,12 @@ MT.BuildEnv("map-area");
 				AnchorTooltipToCursor();
 			end
 		end
-		local function AddQuestLines(quest)
+		local function ShowTooltip(owner, quest)
 			local qmeta = __MAIN_META[quest];
 			if qmeta == nil then
 				return;
 			end
+			GameTooltip:SetOwner(owner, "ANCHOR_NONE");
 			GameTooltip:AddLine(qmeta.title or ("Quest: " .. quest), 1.0, 0.82, 0.0);
 			for line = 1, qmeta.num_lines or 0 do
 				local meta_line = qmeta[line];
@@ -122,15 +120,6 @@ MT.BuildEnv("map-area");
 					end
 				end
 			end
-		end
-		local function ShowTooltip(owner, quest_list)
-			GameTooltip:SetOwner(owner, "ANCHOR_NONE");
-			for index = 1, #quest_list do
-				if index > 1 then
-					GameTooltip:AddLine(" ");
-				end
-				AddQuestLines(quest_list[index]);
-			end
 			GameTooltip:Show();
 			AnchorTooltipToCursor();
 			owner:SetScript("OnUpdate", Hover_OnUpdate);
@@ -139,34 +128,14 @@ MT.BuildEnv("map-area");
 			owner:SetScript("OnUpdate", nil);
 			MT.OnLeave(owner);
 		end
-		function Area_OnEnter(self)
-			SetFillHover(self, true);
-			for index = 1, self.num_badges do
-				SetBadgeHover(self.badges[index], true);
-			end
-			ShowTooltip(self, self.quest_list);
-		end
-		function Area_OnLeave(self)
-			SetFillHover(self, false);
-			for index = 1, self.num_badges do
-				SetBadgeHover(self.badges[index], false);
-			end
-			HideTooltip(self);
-		end
-		function Area_OnMouseWheel(self, delta)	--	zoom keeps working over an area
-			local container = WorldMapFrame.ScrollContainer;
-			if container ~= nil and container.OnMouseWheel ~= nil then
-				container:OnMouseWheel(delta);
-			end
-		end
 		function Badge_OnEnter(self)
 			SetBadgeHover(self, true);
-			SetQuestFillHover(self.quest, true);
-			ShowTooltip(self, self.quest_list);
+			SetQuestAreasShown(self.quest, true);
+			ShowTooltip(self, self.quest);
 		end
 		function Badge_OnLeave(self)
 			SetBadgeHover(self, false);
-			SetQuestFillHover(self.quest, false);
+			SetQuestAreasShown(self.quest, false);
 			HideTooltip(self);
 		end
 		function Badge_OnClick(self)
@@ -180,36 +149,31 @@ MT.BuildEnv("map-area");
 		local function NewArea()
 			local area = next(areas_unused);
 			if area == nil then
-				area = CreateFrame('FRAME', nil, wrap);
-				area:EnableMouse(true);
-				if area.SetPropagateMouseClicks ~= nil then
-					area:SetPropagateMouseClicks(true);	--	map dragging and zone clicks keep working through the area
-				end
-				area:SetScript("OnEnter", Area_OnEnter);
-				area:SetScript("OnLeave", Area_OnLeave);
-				area:EnableMouseWheel(true);
-				area:SetScript("OnMouseWheel", Area_OnMouseWheel);
-				local fill = CreateFrame('FRAME', nil, area);
-				fill:SetAllPoints();
-				area.fill = fill;
+				area = CreateFrame('FRAME', nil, wrap);		--	no mouse: the map underneath stays fully interactive
 				area.tris = {  };
 				area.edges = {  };
 				area.num_quads = 0;
-				area.badges = {  };
-				area.num_badges = 0;
-				area.quests = {  };
 			else
 				areas_unused[area] = nil;
 			end
 			areas_inuse[area] = 1;
 			return area;
 		end
-		local function NewBadge(area)
-			local index = area.num_badges + 1;
-			area.num_badges = index;
-			local badge = area.badges[index];
+		local function ReleaseArea(area)
+			areas_inuse[area] = nil;
+			areas_unused[area] = 1;
+			area.quest = nil;
+			for index = 1, area.num_quads do
+				area.tris[index]:Hide();
+				area.edges[index]:Hide();
+			end
+			area.num_quads = 0;
+			area:Hide();
+		end
+		local function NewBadge()
+			local badge = next(badges_unused);
 			if badge == nil then
-				badge = CreateFrame('BUTTON', nil, area);
+				badge = CreateFrame('BUTTON', nil, wrap);
 				badge:SetScript("OnEnter", Badge_OnEnter);
 				badge:SetScript("OnLeave", Badge_OnLeave);
 				badge:SetScript("OnClick", Badge_OnClick);
@@ -225,36 +189,28 @@ MT.BuildEnv("map-area");
 				local text = badge:CreateFontString(nil, "OVERLAY", "GameFontNormal");
 				text:SetPoint("CENTER");
 				badge.text = text;
-				badge.quest_list = {  };
-				area.badges[index] = badge;
+			else
+				badges_unused[badge] = nil;
 			end
+			badges_inuse[badge] = 1;
 			return badge;
 		end
-		local function ReleaseArea(area)
-			areas_inuse[area] = nil;
-			areas_unused[area] = 1;
-			area:SetScript("OnUpdate", nil);
-			for index = 1, area.num_quads do
-				area.tris[index]:Hide();
-				area.edges[index]:Hide();
-			end
-			area.num_quads = 0;
-			for index = 1, area.num_badges do
-				local badge = area.badges[index];
-				badge:SetScript("OnUpdate", nil);
-				badge:Hide();
-			end
-			area.num_badges = 0;
-			area.quests = {  };
-			area.quest_list = nil;
-			area:Hide();
+		local function ReleaseBadge(badge)
+			badges_inuse[badge] = nil;
+			badges_unused[badge] = 1;
+			badge.quest = nil;
+			badge:SetScript("OnUpdate", nil);
+			badge:Hide();
 		end
 		local function ReleaseAll()
 			for area, _ in next, areas_inuse do
 				ReleaseArea(area);
 			end
+			for badge, _ in next, badges_inuse do
+				ReleaseBadge(badge);
+			end
 		end
-		--	moves the corners of a 1x1 texture anchored at the fill's top-left onto four points
+		--	moves the corners of a 1x1 texture anchored at the area's top-left onto four points
 		--	given in local coords with y growing downward: upper-left, lower-left, upper-right, lower-right
 		local function SetQuad(tex, x1, y1, x2, y2, x3, y3, x4, y4)
 			tex:SetVertexOffset(1, x1, -y1);			--	natural (0, 0)
@@ -267,8 +223,8 @@ MT.BuildEnv("map-area");
 			local index = area.num_quads;
 			local tex = list[index];
 			if tex == nil then
-				tex = area.fill:CreateTexture(nil, "ARTWORK", nil, sublevel);
-				tex:SetPoint("TOPLEFT", area.fill, "TOPLEFT", 0, 0);
+				tex = area:CreateTexture(nil, "ARTWORK", nil, sublevel);
+				tex:SetPoint("TOPLEFT", area, "TOPLEFT", 0, 0);
 				tex:SetSize(1, 1);
 				list[index] = tex;
 			end
@@ -291,6 +247,33 @@ MT.BuildEnv("map-area");
 				edge:Hide();
 			end
 		end
+		--	hull vertices in map-% units; sx, sy convert to canvas pixels; stays hidden until hovered
+		local function DrawArea(quest, color, hull, sx, sy, level)
+			local num = #hull;
+			local minx, miny, maxx, maxy = hull[1][1], hull[1][2], hull[1][1], hull[1][2];
+			local ox, oy = 0, 0;
+			for index = 1, num do
+				local v = hull[index];
+				if v[1] < minx then minx = v[1]; end
+				if v[2] < miny then miny = v[2]; end
+				if v[1] > maxx then maxx = v[1]; end
+				if v[2] > maxy then maxy = v[2]; end
+				ox = ox + v[1];
+				oy = oy + v[2];
+			end
+			local area = NewArea();
+			area.quest = quest;
+			area:SetFrameLevel(level);
+			area:ClearAllPoints();
+			area:SetPoint("TOPLEFT", mapCanvas, "TOPLEFT", minx * sx, -miny * sy);
+			area:SetSize(max((maxx - minx) * sx, 1), max((maxy - miny) * sy, 1));
+			--	fan apex: mean of the hull vertices, inside any convex polygon
+			ox, oy = (ox / num - minx) * sx, (oy / num - miny) * sy;
+			for index = 1, num do
+				local a, b = hull[index], hull[index % num + 1];
+				AddEdge(area, color, ox, oy, (a[1] - minx) * sx, (a[2] - miny) * sy, (b[1] - minx) * sx, (b[2] - miny) * sy);
+			end
+		end
 		local function SetBadgeSize(badge)
 			badge:SetSize(badge_size, badge_size);
 			badge.glow:SetSize(badge_size * BADGE_GLOW_SCALE, badge_size * BADGE_GLOW_SCALE);
@@ -299,72 +282,46 @@ MT.BuildEnv("map-area");
 		local function ByOrdinal(a, b)
 			return (a.ordinal or huge) < (b.ordinal or huge);
 		end
-		--	group: { hull = vertices, members = { { quest, ordinal, cx, cy }, ... } }, coords in map-% units
-		local function DrawArea(group, sx, sy, level)
-			local hull, members = group.hull, group.members;
-			tsort(members, ByOrdinal);
-			local minx, miny, maxx, maxy = hull[1][1], hull[1][2], hull[1][1], hull[1][2];
-			for index = 2, #hull do
-				local v = hull[index];
-				if v[1] < minx then minx = v[1]; end
-				if v[2] < miny then miny = v[2]; end
-				if v[1] > maxx then maxx = v[1]; end
-				if v[2] > maxy then maxy = v[2]; end
-			end
-			local color = QuestColor(members[1].ordinal);
-			local area = NewArea();
-			area:SetFrameLevel(level);
-			area.fill:SetFrameLevel(level);
-			area:ClearAllPoints();
-			area:SetPoint("TOPLEFT", mapCanvas, "TOPLEFT", minx * sx, -miny * sy);
-			area:SetSize(max((maxx - minx) * sx, 1), max((maxy - miny) * sy, 1));
-			--	fan apex: mean of the hull vertices, inside any convex polygon
-			local num = #hull;
-			local ox, oy = 0, 0;
-			for index = 1, num do
-				ox = ox + hull[index][1];
-				oy = oy + hull[index][2];
-			end
-			ox, oy = (ox / num - minx) * sx, (oy / num - miny) * sy;
-			for index = 1, num do
-				local a, b = hull[index], hull[index % num + 1];
-				AddEdge(area, color, ox, oy, (a[1] - minx) * sx, (a[2] - miny) * sy, (b[1] - minx) * sx, (b[2] - miny) * sy);
-			end
-			SetFillHover(area, false);
-			--	one badge per quest at its own cluster centre, pushed right when spots coincide
-			local quest_list = {  };
-			for index = 1, #members do
-				local member = members[index];
-				quest_list[index] = member.quest;
-				area.quests[member.quest] = true;
-				local bx, by = (member.cx - minx) * sx, (member.cy - miny) * sy;
-				for prev = 1, index - 1 do
-					local other = area.badges[prev];
-					local dx, dy = bx - other.px, by - other.py;
-					if sqrt(dx * dx + dy * dy) < badge_size then
-						bx = other.px + badge_size + BADGE_GAP;
+		--	spots: { { quest, ordinal, color, px, py }, ... } in canvas pixels; badges that would
+		--	sit on each other are pushed to the right, lower quest numbers keep their spot
+		local function PlaceBadges(spots, level)
+			tsort(spots, ByOrdinal);
+			local min_dist = badge_size + BADGE_GAP;
+			for i = 2, #spots do
+				local spot = spots[i];
+				local moved, guard = true, 0;
+				while moved and guard < 8 do
+					moved, guard = false, guard + 1;
+					for j = 1, i - 1 do
+						local other = spots[j];
+						local dx, dy = spot.px - other.px, spot.py - other.py;
+						if sqrt(dx * dx + dy * dy) < min_dist then
+							spot.px = other.px + min_dist;
+							moved = true;
+						end
 					end
 				end
-				local badge = NewBadge(area);
-				badge.quest = member.quest;
-				badge.quest_list[1] = member.quest;
-				badge.color = QuestColor(member.ordinal);
-				badge.px, badge.py = bx, by;
+			end
+			for index = 1, #spots do
+				local spot = spots[index];
+				local badge = NewBadge();
+				badge.quest = spot.quest;
+				badge.color = spot.color;
 				badge:SetFrameLevel(level + BADGE_LEVEL_OFS);
 				badge:ClearAllPoints();
-				badge:SetPoint("CENTER", area, "TOPLEFT", bx, -by);
+				badge:SetPoint("CENTER", mapCanvas, "TOPLEFT", spot.px, -spot.py);
 				SetBadgeSize(badge);
-				badge.text:SetText(member.ordinal ~= nil and member.ordinal or "?");
+				badge.text:SetText(spot.ordinal ~= nil and spot.ordinal or "?");
 				SetBadgeHover(badge, false);
 				badge:Show();
 			end
-			area.quest_list = quest_list;
-			area:Show();
 		end
 	-->		--	data
-		--	[quest] = { coord, ... } for every quest with an unfinished objective drawn on this map
+		--	[quest] = { coord, ... } for every quest with an unfinished objective drawn on this map,
+		--	plus [coord] = uuid so a quest's shapes can follow each mob or object type separately
 		local function CollectQuestPoints(map)
 			local byQuest = {  };
+			local owner = {  };
 			local tblocked, pblocked = VT.QUEST_TEMPORARILY_BLOCKED, VT.QUEST_PREMANENTLY_BLOCKED;
 			for layer = 1, 2 do
 				local meta = VT.MAP_META[layer][map];
@@ -395,7 +352,9 @@ MT.BuildEnv("map-area");
 											byQuest[quest] = points;
 										end
 										for index = 1, #coords do
-											points[#points + 1] = coords[index];
+											local coord = coords[index];
+											points[#points + 1] = coord;
+											owner[coord] = uuid;
 										end
 									end
 								end
@@ -404,47 +363,26 @@ MT.BuildEnv("map-area");
 					end
 				end
 			end
-			return byQuest;
+			return byQuest, owner;
 		end
-		--	one group per quest cluster, then groups whose hulls overlap are merged until none do
-		local function BuildGroups(byQuest)
+		--	one shape per mob/object type in the cluster, so a quest shows where each target lives
+		local function DrawClusterShapes(quest, color, cluster, owner, sx, sy, level)
 			local groups = {  };
-			for quest, points in next, byQuest do
-				local ordinal = __MAIN_META[quest].ordinal;
-				local clusters = MT.AreaCluster(points, CLUSTER_DIST);
-				for index = 1, #clusters do
-					local cluster = clusters[index];
-					local hull = MT.AreaPaddedHull(cluster, AREA_PAD);
-					if #hull >= 3 then
-						local cx, cy = MT.AreaCentroid(cluster);
-						groups[#groups + 1] = { hull = hull, members = { { quest = quest, ordinal = ordinal, cx = cx, cy = cy, }, }, };
-					end
+			for index = 1, #cluster do
+				local point = cluster[index];
+				local group = groups[owner[point]];
+				if group == nil then
+					group = {  };
+					groups[owner[point]] = group;
+				end
+				group[#group + 1] = point;
+			end
+			for _, group in next, groups do
+				local hull = MT.AreaPaddedHull(group, AREA_PAD);
+				if #hull >= 3 then
+					DrawArea(quest, color, hull, sx, sy, level);
 				end
 			end
-			local merged = true;
-			while merged do		--	restart the scan after every merge: the grown hull may touch others
-				merged = false;
-				for i = 1, #groups - 1 do
-					local gi = groups[i];
-					for j = i + 1, #groups do
-						local gj = groups[j];
-						if MT.AreaPolygonsOverlap(gi.hull, gj.hull) then
-							local vertices = {  };
-							for k = 1, #gi.hull do vertices[#vertices + 1] = gi.hull[k]; end
-							for k = 1, #gj.hull do vertices[#vertices + 1] = gj.hull[k]; end
-							gi.hull = MT.AreaPaddedHull(vertices, 0);
-							for k = 1, #gj.members do gi.members[#gi.members + 1] = gj.members[k]; end
-							tremove(groups, j);
-							merged = true;
-							break;
-						end
-					end
-					if merged then
-						break;
-					end
-				end
-			end
-			return groups;
 		end
 		local function Rebuild()
 			timer_armed = false;
@@ -468,10 +406,20 @@ MT.BuildEnv("map-area");
 			local sx, sy = W * 0.01, H * 0.01;
 			local level = max(VT.MAP_WM_WRAP:GetFrameLevel() - 1, 0);	--	fills stay under every pin
 			wrap:SetFrameLevel(level);
-			local groups = BuildGroups(CollectQuestPoints(map));
-			for index = 1, #groups do
-				DrawArea(groups[index], sx, sy, level);
+			local spots = {  };
+			local byQuest, owner = CollectQuestPoints(map);
+			for quest, points in next, byQuest do
+				local ordinal = __MAIN_META[quest].ordinal;
+				local color = QuestColor(ordinal);
+				local clusters = MT.AreaCluster(points, CLUSTER_DIST);
+				for index = 1, #clusters do
+					local cluster = clusters[index];
+					DrawClusterShapes(quest, color, cluster, owner, sx, sy, level);
+					local cx, cy = MT.AreaCentroid(cluster);
+					spots[#spots + 1] = { quest = quest, ordinal = ordinal, color = color, px = cx * sx, py = cy * sy, };
+				end
 			end
+			PlaceBadges(spots, level);
 		end
 	-->		--	extern method
 		--	coalesces every node/map change into one rebuild
@@ -493,10 +441,8 @@ MT.BuildEnv("map-area");
 			if scale > worldmap_pin_scale_max then
 				badge_size = badge_size * worldmap_pin_scale_max / scale;
 			end
-			for area, _ in next, areas_inuse do
-				for index = 1, area.num_badges do
-					SetBadgeSize(area.badges[index]);
-				end
+			for badge, _ in next, badges_inuse do
+				SetBadgeSize(badge);
 			end
 		end
 --

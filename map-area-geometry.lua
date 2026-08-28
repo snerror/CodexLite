@@ -7,7 +7,7 @@ local __addon, __private = ...;
 local MT = __private.MT;
 
 -->		upvalue
-	local cos, sin, pi, huge = math.cos, math.sin, math.pi, math.huge;
+	local cos, sin, pi = math.cos, math.sin, math.pi;
 	local tsort = table.sort;
 
 -->
@@ -133,38 +133,6 @@ local MT = __private.MT;
 			end
 		end
 		return ConvexHull(expanded);
-	end
-
-	--	true when any projection axis taken from the edges of `a` keeps the two apart
-	local function SeparatedByEdgesOf(a, b)
-		local n = #a;
-		for i = 1, n do
-			local p, q = a[i], a[i % n + 1];
-			local nx, ny = p[2] - q[2], q[1] - p[1];
-			local amin, amax = huge, -huge;
-			for k = 1, n do
-				local d = a[k][1] * nx + a[k][2] * ny;
-				if d < amin then amin = d; end
-				if d > amax then amax = d; end
-			end
-			local bmin, bmax = huge, -huge;
-			for k = 1, #b do
-				local d = b[k][1] * nx + b[k][2] * ny;
-				if d < bmin then bmin = d; end
-				if d > bmax then bmax = d; end
-			end
-			if amax < bmin or bmax < amin then
-				return true;
-			end
-		end
-		return false;
-	end
-	--	Separating axis test for two convex polygons; touching counts as overlapping.
-	function MT.AreaPolygonsOverlap(a, b)
-		if #a < 3 or #b < 3 then
-			return false;
-		end
-		return not (SeparatedByEdgesOf(a, b) or SeparatedByEdgesOf(b, a));
 	end
 
 	function MT.AreaCentroid(points)
