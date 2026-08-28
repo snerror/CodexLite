@@ -1,9 +1,10 @@
 --[[--
-	Quest areas on the world map, retail style.
+	Quest areas on the world map.
 	For every quest on the current map the objective coordinates are clustered; each
-	cluster gets a numbered badge (position in the quest log) that is always visible,
-	and a padded convex hull that is shown only while its badge is hovered, together
-	with a tooltip beside the cursor.  Clicking a badge opens the quest in the quest log.
+	cluster gets a numbered badge (position in the quest log) and one padded convex hull
+	per mob or object type.  Everything is always visible; hovering a badge focuses that
+	quest (its shapes at full strength and in front, the others dimmed) and shows a
+	tooltip beside the cursor.  Clicking a badge opens the quest in the quest log.
 	Geometry lives in map-area-geometry.lua.
 --]]--
 local __addon, __private = ...;
@@ -36,6 +37,7 @@ MT.BuildEnv("map-area");
 	local CLUSTER_DIST = 8.0;			--	map-% units: points chained closer than this share one area
 	local AREA_PAD = 1.5;				--	map-% units: how far an area extends beyond its points
 	local FILL_ALPHA, OUTLINE_ALPHA = 0.50, 0.95;
+	local IDLE_ALPHA, FOCUS_ALPHA, DIM_ALPHA = 0.6, 1.0, 0.15;	--	shape alpha: resting, hovered quest, other quests
 	local OUTLINE_WIDTH = 2.0;			--	canvas pixels at normal zoom
 	local PALETTE = {					--	one colour per quest, keyed by its position in the quest log
 		{ 0.55, 0.50, 1.00, },	--	violet
@@ -84,11 +86,18 @@ MT.BuildEnv("map-area");
 				badge.glow:Hide();
 			end
 		end
-		--	every area of the quest, so a quest split in two places shows both
-		local function SetQuestAreasShown(quest, shown)
+		--	quest ~= nil: its shapes at full strength and in front, every other quest's dimmed
+		local function SetQuestFocus(quest)
 			for area, _ in next, areas_inuse do
-				if area.quest == quest then
-					area:SetShown(shown);
+				if quest == nil then
+					area:SetAlpha(IDLE_ALPHA);
+					area:SetFrameLevel(area.level);
+				elseif area.quest == quest then
+					area:SetAlpha(FOCUS_ALPHA);
+					area:SetFrameLevel(area.level + 1);
+				else
+					area:SetAlpha(DIM_ALPHA);
+					area:SetFrameLevel(area.level);
 				end
 			end
 		end
@@ -130,12 +139,12 @@ MT.BuildEnv("map-area");
 		end
 		function Badge_OnEnter(self)
 			SetBadgeHover(self, true);
-			SetQuestAreasShown(self.quest, true);
+			SetQuestFocus(self.quest);
 			ShowTooltip(self, self.quest);
 		end
 		function Badge_OnLeave(self)
 			SetBadgeHover(self, false);
-			SetQuestAreasShown(self.quest, false);
+			SetQuestFocus(nil);
 			HideTooltip(self);
 		end
 		function Badge_OnClick(self)
@@ -247,7 +256,7 @@ MT.BuildEnv("map-area");
 				edge:Hide();
 			end
 		end
-		--	hull vertices in map-% units; sx, sy convert to canvas pixels; stays hidden until hovered
+		--	hull vertices in map-% units; sx, sy convert to canvas pixels
 		local function DrawArea(quest, color, hull, sx, sy, level)
 			local num = #hull;
 			local minx, miny, maxx, maxy = hull[1][1], hull[1][2], hull[1][1], hull[1][2];
@@ -263,7 +272,9 @@ MT.BuildEnv("map-area");
 			end
 			local area = NewArea();
 			area.quest = quest;
+			area.level = level;
 			area:SetFrameLevel(level);
+			area:SetAlpha(IDLE_ALPHA);
 			area:ClearAllPoints();
 			area:SetPoint("TOPLEFT", mapCanvas, "TOPLEFT", minx * sx, -miny * sy);
 			area:SetSize(max((maxx - minx) * sx, 1), max((maxy - miny) * sy, 1));
@@ -273,6 +284,7 @@ MT.BuildEnv("map-area");
 				local a, b = hull[index], hull[index % num + 1];
 				AddEdge(area, color, ox, oy, (a[1] - minx) * sx, (a[2] - miny) * sy, (b[1] - minx) * sx, (b[2] - miny) * sy);
 			end
+			area:Show();
 		end
 		local function SetBadgeSize(badge)
 			badge:SetSize(badge_size, badge_size);
