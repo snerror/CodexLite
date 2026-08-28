@@ -141,6 +141,24 @@ do
 	end)());
 end
 
+-->		AreaPolygonsOverlap (convex polygons, positive orientation)
+do
+	local sqA = MT.AreaPaddedHull({ P(0, 0), P(10, 0), P(10, 10), P(0, 10), }, 0);
+	local sqFar = MT.AreaPaddedHull({ P(20, 0), P(30, 0), P(30, 10), P(20, 10), }, 0);
+	local sqShift = MT.AreaPaddedHull({ P(5, 5), P(15, 5), P(15, 15), P(5, 15), }, 0);
+	local sqInside = MT.AreaPaddedHull({ P(3, 3), P(5, 3), P(5, 5), P(3, 5), }, 0);
+	check("overlap: separated squares -> false", not MT.AreaPolygonsOverlap(sqA, sqFar));
+	check("overlap: shifted squares -> true", MT.AreaPolygonsOverlap(sqA, sqShift));
+	check("overlap: small square inside big one -> true", MT.AreaPolygonsOverlap(sqA, sqInside));
+	check("overlap: symmetric", MT.AreaPolygonsOverlap(sqInside, sqA) and not MT.AreaPolygonsOverlap(sqFar, sqA));
+	--	bounding boxes overlap, polygons do not: B sits beyond A's hypotenuse x + y = 10
+	local triA = MT.AreaPaddedHull({ P(0, 0), P(10, 0), P(0, 10), }, 0);
+	local triB = MT.AreaPaddedHull({ P(10, 10), P(6, 10), P(10, 6), }, 0);
+	check("overlap: bbox-overlapping triangles that miss -> false", not MT.AreaPolygonsOverlap(triA, triB));
+	local triC = MT.AreaPaddedHull({ P(10, 10), P(2, 6), P(6, 2), }, 0);	--	its lower-left edge lies on x + y = 8
+	check("overlap: triangles that cross the hypotenuse -> true", MT.AreaPolygonsOverlap(triA, triC));
+end
+
 -->		AreaCentroid
 do
 	local cx, cy = MT.AreaCentroid({ P(0, 0), P(10, 0), P(10, 10), P(0, 10), });
