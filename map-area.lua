@@ -479,41 +479,86 @@ MT.BuildEnv("map-area");
 			PlaceBadges(spots, level);
 		end
 	-->		--	show a quest's zone
-		--	the map holding most of the quest's spots in the given node layers (1-2 objectives, 3 start/end)
-		local function BestQuestMap(quest, first_layer, last_layer)
+		--	CodexLite copies every spot into adjoining and continent maps; the copies share the
+		--	original's world-coord table and follow it, so the first sighting of each is the home spot
+		local function CountHomeMaps(coords, counts)
+			if coords == nil then
+				return;
+			end
+			local seen = {  };
+			for index = 1, #coords do
+				local coord = coords[index];
+				local wcoord = coord[5];
+				if wcoord ~= nil and seen[wcoord] == nil then
+					seen[wcoord] = true;
+					counts[coord[3]] = (counts[coord[3]] or 0) + 1;
+				end
+			end
+		end
+		--	the zone the player stands in when the quest has spots there, else the zone with most of
+		--	its unfinished objective spots, else where it is turned in or picked up
+		local function BestQuestMap(quest)
 			local qmeta = __MAIN_META[quest];
-			local best, best_count = nil, 0;
-			for layer = first_layer, last_layer do
-				for map, meta in next, VT.MAP_META[layer] do
-					local count = 0;
-					for uuid, data in next, meta do
+			local counts = {  };
+			local done = {  };
+			for layer = 1, 2 do
+				for _, meta in next, VT.MAP_META[layer] do
+					for uuid, _ in next, meta do
 						local refs = uuid[4][quest];
-						if refs ~= nil then
-							local active = layer == 3;
-							if not active then
-								for line, _ in next, refs do
-									local meta_line = qmeta ~= nil and qmeta[line] or nil;
-									if line == 'extra' or (meta_line ~= nil and not meta_line[5]) then
-										active = true;
-										break;
-									end
+						if refs ~= nil and done[uuid] == nil then
+							done[uuid] = true;
+							local active = false;
+							for line, _ in next, refs do
+								local meta_line = qmeta ~= nil and qmeta[line] or nil;
+								if line == 'extra' or (meta_line ~= nil and not meta_line[5]) then
+									active = true;
+									break;
 								end
 							end
 							if active then
-								count = count + #data[1];
+								local entities = DataAgent[uuid[1]];
+								local entity = entities ~= nil and entities[uuid[2]] or nil;
+								CountHomeMaps(entity ~= nil and entity.coords or nil, counts);
 							end
 						end
 					end
-					if count > best_count then
-						best, best_count = map, count;
+				end
+			end
+			if counts[VT.PlayerMapID] ~= nil then
+				return VT.PlayerMapID;
+			end
+			local best, best_count = nil, 0;
+			for map, count in next, counts do
+				if count > best_count then
+					best, best_count = map, count;
+				end
+			end
+			if best ~= nil then
+				return best;
+			end
+			local info = DataAgent.quest[quest];
+			if info ~= nil then
+				for _, which in next, { 'end', 'start', } do
+					local where = info[which];
+					if where ~= nil then
+						for _, key in next, { 'U', 'O', } do
+							local list = where[key];
+							if list ~= nil and list[1] ~= nil then
+								local entity = DataAgent[key == 'U' and 'unit' or 'object'][list[1]];
+								local coords = entity ~= nil and entity.coords or nil;
+								if coords ~= nil and coords[1] ~= nil then
+									return coords[1][3];
+								end
+							end
+						end
 					end
 				end
 			end
-			return best;
+			return nil;
 		end
 		--	opens the world map on the quest's zone and puts the quest in focus
 		function MT.MapAreaShowQuest(quest)
-			local map = BestQuestMap(quest, 1, 2) or BestQuestMap(quest, 3, 3);
+			local map = BestQuestMap(quest);
 			if not WorldMapFrame:IsShown() then
 				ShowUIPanel(WorldMapFrame);
 			end
